@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI 文案生成工具</title>
+  <style>
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      background: #f8f8f8;
+      color: #222;
+    }
+    .container {
+      max-width: 760px;
+      margin: 40px auto;
+      padding: 24px;
+      background: #fff;
+      border-radius: 20px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.08);
+    }
+    h1 {
+      margin: 0 0 16px;
+      font-size: 28px;
+      color: #111;
+    }
+    .field {
+      margin-bottom: 18px;
+    }
+    .field label {
+      display: block;
+      margin-bottom: 8px;
+      font-weight: 600;
+    }
+    .field input,
+    .field textarea {
+      width: 100%;
+      padding: 12px 14px;
+      border: 1px solid #d9d9d9;
+      border-radius: 12px;
+      font-size: 16px;
+      outline: none;
+      transition: border-color .2s ease;
+    }
+    .field input:focus,
+    .field textarea:focus {
+      border-color: #5e95ff;
+      box-shadow: 0 0 0 4px rgba(94,149,255,0.15);
+    }
+    textarea {
+      min-height: 180px;
+      resize: vertical;
+    }
+    .button-row {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      align-items: center;
+      margin-bottom: 20px;
+    }
+    button {
+      border: none;
+      border-radius: 14px;
+      padding: 14px 24px;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+      color: #fff;
+      background: linear-gradient(135deg, #4b7dff, #2d58ff);
+      transition: opacity .2s ease, transform .2s ease;
+    }
+    button:disabled {
+      opacity: .6;
+      cursor: not-allowed;
+      transform: none;
+    }
+    button:hover:not(:disabled) {
+      transform: translateY(-1px);
+    }
+    .note {
+      color: #666;
+      font-size: 14px;
+    }
+    .result-title {
+      margin: 0 0 10px;
+      font-size: 18px;
+      font-weight: 700;
+    }
+    .footer {
+      margin-top: 24px;
+      font-size: 13px;
+      color: #888;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>AI 小红书风格文案生成工具</h1>
+    <div class="field">
+      <label for="productName">商品名称</label>
+      <input id="productName" type="text" placeholder="例如：氨基酸洁面乳" />
+    </div>
+    <div class="field">
+      <label for="sellingPoints">卖点 / 产品亮点</label>
+      <textarea id="sellingPoints" placeholder="例如：温和不紧绷、深层清洁、含烟酰胺焕亮成分"></textarea>
+    </div>
+    <div class="button-row">
+      <button id="generateBtn">生成小红书风格文案</button>
+      <button id="copyBtn" disabled>复制到剪贴板</button>
+    </div>
+    <div class="field">
+      <label class="result-title" for="resultText">生成结果</label>
+      <textarea id="resultText" readonly placeholder="生成的文案将在这里显示..."></textarea>
+    </div>
+    <div class="footer">提示：已使用 DeepSeek API 直接生成文案，无需填写 API Key。</div>
+  </div>
+  <script>
+    const nameInput = document.getElementById('productName');
+    const pointsInput = document.getElementById('sellingPoints');
+    const resultText = document.getElementById('resultText');
+    const generateBtn = document.getElementById('generateBtn');
+    const copyBtn = document.getElementById('copyBtn');
+    const DEEPSEEK_API_KEY = 'sk-a59b1965c7ae4884afb68d8ca9ca6a0c';
+
+    generateBtn.addEventListener('click', async () => {
+      const productName = nameInput.value.trim();
+      const sellingPoints = pointsInput.value.trim();
+
+      if (!productName || !sellingPoints) {
+        alert('请填写商品名称和卖点。');
+        return;
+      }
+
+      generateBtn.disabled = true;
+      generateBtn.textContent = '生成中...';
+      resultText.value = '';
+      copyBtn.disabled = true;
+
+      const prompt = `请用小红书风格，结合以下商品信息写一条吸引人的产品文案，要求轻松、真实、有种种草氛围，内容不少于80字。\n\n商品名称：${productName}\n卖点：${sellingPoints}`;
+
+      try {
+        const response = await fetch('https://api.deepseek.com/v1/chat/completions', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer ' + DEEPSEEK_API_KEY
+          },
+          body: JSON.stringify({
+            model: 'deepseek-chat',
+            messages: [
+              { role: 'system', content: '你是文案专家，擅长写小红书种草风格文案。' },
+              { role: 'user', content: prompt }
+            ],
+            temperature: 0.8,
+            max_tokens: 350
+          })
+        });
+
+        if (!response.ok) {
+          const errorData = await response.json().catch(() => null);
+          const errMsg = errorData?.error?.message || response.statusText || '请求失败';
+          throw new Error(errMsg);
+        }
+
+        const data = await response.json();
+        const text = data.choices?.[0]?.message?.content || data.choices?.[0]?.text || '';
+        resultText.value = text.trim();
+        copyBtn.disabled = !text;
+      } catch (error) {
+        resultText.value = '生成失败：' + (error.message || error);
+      } finally {
+        generateBtn.disabled = false;
+        generateBtn.textContent = '生成小红书风格文案';
+      }
+    });
+
+    copyBtn.addEventListener('click', async () => {
+      if (!resultText.value) return;
+      await navigator.clipboard.writeText(resultText.value);
+      alert('文案已复制到剪贴板');
+    });
+  </script>
+</body>
+</html>
